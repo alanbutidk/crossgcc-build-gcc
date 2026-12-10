@@ -170,10 +170,11 @@ if [[ "$LIBC" == glibc ]]; then
   mkdir -p "$BLD/glibc"
   cd "$BLD/glibc"
   echo "rootsbindir=/usr/sbin" > configparms
-  "$SRC/glibc-$GLIBC_VER/configure" \
+  CXX=false "$SRC/glibc-$GLIBC_VER/configure" \
     --prefix=/usr --build="$BUILD_T" --host="$TARGET" \
     --with-headers="$SYSROOT/usr/include" \
-    --disable-werror --disable-nscd --disable-profile --without-gd --without-selinux
+    --disable-werror --disable-nscd --disable-profile --without-gd --without-selinux \
+    libc_cv_cxx_link_ok=no
   make -j"$JOBS"
   make DESTDIR="$SYSROOT" install
   cd "$TOP"
