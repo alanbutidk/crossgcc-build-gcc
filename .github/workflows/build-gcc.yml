@@ -33,6 +33,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h /
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -46,6 +52,7 @@ jobs:
         with:
           name: tc-${{ matrix.arch }}-${{ matrix.libc }}
           path: tc-${{ matrix.arch }}-${{ matrix.libc }}.tar.gz
+          if-no-files-found: error
           retention-days: 1
           compression-level: 0
 
@@ -83,4 +90,5 @@ jobs:
         with:
           name: gcc-linux-${{ matrix.arch }}-windows-x64
           path: out/gcc-linux-${{ matrix.arch }}-windows-x64.zip
+          if-no-files-found: error
           compression-level: 0
