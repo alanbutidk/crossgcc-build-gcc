@@ -1,0 +1,86 @@
+name: build-gcc
+
+on:
+  workflow_dispatch:
+    inputs:
+      gcc_ver:
+        default: "16.2.0"
+      binutils_ver:
+        default: "2.47"
+      glibc_ver:
+        default: "2.44"
+      musl_ver:
+        default: "1.2.6"
+      linux_ver:
+        default: "7.3.8"
+
+env:
+  GCC_VER: ${{ inputs.gcc_ver || '16.2.0' }}
+  BINUTILS_VER: ${{ inputs.binutils_ver || '2.47' }}
+  GLIBC_VER: ${{ inputs.glibc_ver || '2.44' }}
+  MUSL_VER: ${{ inputs.musl_ver || '1.2.6' }}
+  LINUX_VER: ${{ inputs.linux_ver || '7.3.8' }}
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i686, aarch64, arm, riscv64]
+        libc: [glibc, musl]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential texinfo bison flex gawk rsync patch xz-utils \
+            libgmp-dev libmpfr-dev libmpc-dev libisl-dev mingw-w64 curl
+
+      - name: Build toolchain
+        run: bash build-toolchain.sh "${{ matrix.arch }}" "${{ matrix.libc }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tc-${{ matrix.arch }}-${{ matrix.libc }}
+          path: tc-${{ matrix.arch }}-${{ matrix.libc }}.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  package:
+    needs: toolchain
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i686, aarch64, arm, riscv64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 zip
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tc-${{ matrix.arch }}-*
+          path: tarballs
+          merge-multiple: true
+
+      - name: Package
+        run: |
+          mkdir -p out
+          bash package.sh "${{ matrix.arch }}" \
+            "$PWD/tarballs/tc-${{ matrix.arch }}-glibc.tar.gz" \
+            "$PWD/tarballs/tc-${{ matrix.arch }}-musl.tar.gz" \
+            "$PWD/gccshim.c" \
+            "$PWD/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gcc-linux-${{ matrix.arch }}-windows-x64
+          path: out/gcc-linux-${{ matrix.arch }}-windows-x64.zip
+          compression-level: 0
